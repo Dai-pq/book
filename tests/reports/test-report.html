@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Báo Cáo Kiểm Thử Toàn Diện — Book Share</title>
+<style>
+:root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #0b1220;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+}
+.layout {
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    min-height: 100vh;
+}
+.sidebar {
+    background: var(--surface-2);
+    border-right: 1px solid var(--border);
+    padding: 24px 16px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+}
+.brand {
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin-bottom: 6px;
+    color: #fff;
+}
+.brand-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 22px;
+}
+.sidebar-title {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 14px 8px 10px;
+}
+.nav-pill {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #e2e8f0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+}
+.nav-pill:hover { background: var(--surface); border-color: var(--border); }
+.mini-badge {
+    font-size: 0.74rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+.content {
+    padding: 28px 34px 60px;
+    max-width: 1220px;
+    width: 100%;
+}
+.hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+.hero h1 { margin: 0 0 6px; font-size: 1.8rem; }
+.hero-meta { font-size: 0.86rem; color: var(--muted); }
+.overall-badge {
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+.overall-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+.overall-fail { background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+}
+.kpi .label { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+.kpi .val { font-size: 1.9rem; font-weight: 800; margin-top: 6px; }
+
+.toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 22px;
+}
+.filter-btn {
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: #e2e8f0;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.86rem;
+}
+.filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.search-input {
+    margin-left: auto;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: #fff;
+    min-width: 240px;
+}
+
+.suite-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    margin-bottom: 22px;
+    overflow: hidden;
+}
+.suite-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.suite-head h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.suite-head p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.suite-meta { display: flex; gap: 10px; align-items: center; }
+.duration-chip {
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: var(--surface-2);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+.status-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+.pill-pass { background: rgba(16,185,129,0.18); color: #34d399; }
+.pill-fail { background: rgba(239,68,68,0.2); color: #f87171; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th {
+    text-align: left;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding: 12px 18px;
+    background: rgba(15,23,42,0.45);
+    border-bottom: 1px solid var(--border);
+}
+td {
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(51,65,85,0.55);
+    font-size: 0.9rem;
+    vertical-align: top;
+}
+td.num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+code {
+    background: var(--surface-2);
+    padding: 2px 7px;
+    border-radius: 6px;
+    color: #93c5fd;
+    font-size: 0.82rem;
+}
+.case-detail { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+.perf-grid { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.perf-label { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 6px; gap: 12px; flex-wrap: wrap; }
+.perf-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.perf-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); border-radius: 999px; }
+
+@media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .content { padding: 20px; }
+}
+@media print {
+    body { background: #fff; color: #0f172a; }
+    .sidebar, .toolbar { display: none !important; }
+    .suite-card, .kpi { background: #fff; border-color: #cbd5e1; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">🧪 Book Share QA</div>
+        <div class="brand-sub">Báo cáo kiểm thử 7 cấp độ</div>
+        <div class="sidebar-title">Cấp độ / Mục tiêu kiểm thử</div>
+        <button type="button" class="nav-pill" onclick="scrollToSuite('suite-1')"><span>Unit Testing</span><span class="mini-badge pill-pass">11/11</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-2')"><span>Integration Testing</span><span class="mini-badge pill-pass">6/6</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-3')"><span>System / E2E Testing</span><span class="mini-badge pill-pass">11/11</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-4')"><span>Cross-browser Testing</span><span class="mini-badge pill-pass">5/5</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-5')"><span>Performance Testing</span><span class="mini-badge pill-pass">7/7</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-6')"><span>Accessibility Testing</span><span class="mini-badge pill-pass">6/6</span></button><button type="button" class="nav-pill" onclick="scrollToSuite('suite-7')"><span>Security Testing</span><span class="mini-badge pill-pass">7/7</span></button>
+        <button type="button" class="nav-pill" onclick="window.print()" style="margin-top: 14px; border-color: #334155;">
+            <span>🖨️ In / Lưu PDF</span>
+        </button>
+    </aside>
+
+    <main class="content">
+        <div class="hero">
+            <div>
+                <h1>Báo Cáo Kiểm Thử Toàn Diện — Book Share</h1>
+                <div class="hero-meta">Thời gian chạy: 24/12/2026 23:27:54 • PHP 8.2.12 • XAMPP Apache + MySQL</div>
+            </div>
+            <div class="overall-badge overall-pass">TOÀN BỘ ĐẠT CHUẨN (100% PASS)</div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi"><div class="label">Tổng số kịch bản</div><div class="val">53</div></div>
+            <div class="kpi"><div class="label">Đạt (PASS)</div><div class="val" style="color:#34d399;">53</div></div>
+            <div class="kpi"><div class="label">Lỗi (FAIL)</div><div class="val" style="color:#f87171;">0</div></div>
+            <div class="kpi"><div class="label">Tỷ lệ đạt</div><div class="val" style="color:#60a5fa;">100%</div></div>
+            <div class="kpi"><div class="label">Tổng thời gian</div><div class="val" style="font-size:1.5rem;">2503.4 ms</div></div>
+        </div>
+
+        <div class="toolbar">
+            <button type="button" class="filter-btn active" onclick="filterCases('all', this)">Tất cả (53)</button>
+            <button type="button" class="filter-btn" onclick="filterCases('pass', this)">Chỉ PASS (53)</button>
+            <button type="button" class="filter-btn" onclick="filterCases('fail', this)">Chỉ FAIL (0)</button>
+            <input type="search" class="search-input" placeholder="Tìm theo mã TC hoặc nội dung..." oninput="searchCases(this.value)">
+        </div>
+
+        <section class="suite-card" id="perf-viz"><div class="suite-head"><div><h2>Biểu đồ thời gian phản hồi (Performance Benchmark)</h2><p>Đo trung bình &amp; P95 trên máy chủ Apache/MySQL XAMPP thực tế</p></div></div><div class="perf-grid"><div class="perf-item"><div class="perf-label"><strong>Trang chủ (index.php)</strong><span>Avg: <b>22.5 ms</b> • P95: 31.58 ms • 17.7 KB</span></div><div class="perf-track"><div class="perf-fill" style="width:8%"></div></div></div><div class="perf-item"><div class="perf-label"><strong>Chi tiết sách (book-detail.php)</strong><span>Avg: <b>10.7 ms</b> • P95: 23.02 ms • 9.4 KB</span></div><div class="perf-track"><div class="perf-fill" style="width:6%"></div></div></div><div class="perf-item"><div class="perf-label"><strong>Tìm kiếm sách (search.php)</strong><span>Avg: <b>18.4 ms</b> • P95: 36.64 ms • 6.4 KB</span></div><div class="perf-track"><div class="perf-fill" style="width:6%"></div></div></div><div class="perf-item"><div class="perf-label"><strong>Trang quy định (policy.php)</strong><span>Avg: <b>22.3 ms</b> • P95: 30.52 ms • 9.5 KB</span></div><div class="perf-track"><div class="perf-fill" style="width:7%"></div></div></div><div class="perf-item"><div class="perf-label"><strong>Trang đăng nhập (auth/login.php)</strong><span>Avg: <b>17.1 ms</b> • P95: 29.63 ms • 2 KB</span></div><div class="perf-track"><div class="perf-fill" style="width:6%"></div></div></div></div></section>
+        <section class="suite-card" id="suite-1"><div class="suite-head"><div><h2>Unit Testing</h2><p>Kiểm thử độc lập các hàm nghiệp vụ thuần túy, định dạng, quy chế hạng điểm uy tín và bảo mật token.</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 1.3 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>UT-01</code></td><td><strong>Escape HTML chống XSS bằng hàm e()</strong><div class="case-detail">Output: &amp;lt;script&amp;gt;alert(&amp;quot;xss&amp;quot;)&amp;lt;/script&amp;gt;&amp;amp;&amp;#039;test&amp;#039;</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-02</code></td><td><strong>Định dạng tiền tệ VNĐ bằng formatMoney()</strong><div class="case-detail">125.000đ, 0đ</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-03</code></td><td><strong>Phân hạng Uy tín: Hạng Vàng (&gt;= 80 điểm -&gt; cọc 15%, mượn sách mới, tối đa 5 cuốn)</strong><div class="case-detail">Hạng Vàng | cọc 15%</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-04</code></td><td><strong>Phân hạng Uy tín: Hạng Bạc (70–79 điểm -&gt; cọc 40%, chỉ sách cũ, tối đa 3 cuốn)</strong><div class="case-detail">Hạng Bạc | cọc 40%</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-05</code></td><td><strong>Phân hạng Uy tín: Hạng Đồng (50–69 điểm -&gt; cọc 100%, chỉ sách cũ, tối đa 2 cuốn)</strong><div class="case-detail">Hạng Đồng | cọc 100%</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-06</code></td><td><strong>Phân hạng Uy tín: Điểm &lt; 50 -&gt; bị khóa mượn sách (blocked = true, max_books = 0)</strong><div class="case-detail">49 điểm -&gt; blocked=true</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-07</code></td><td><strong>Tính số ngày quá hạn calculateOverdueDays() với hạn tương lai, hôm nay và quá khứ</strong><div class="case-detail">future=0, same=0, past=4 ngày</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-08</code></td><td><strong>Ánh xạ trạng thái đơn hàng getOrderStatusMeta() đủ 6 trạng thái chuẩn</strong><div class="case-detail">pending, confirmed, borrowing, returned, overdue, cancelled</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-09</code></td><td><strong>Sinh &amp; kiểm tra CSRF token hợp lệ / không hợp lệ</strong><div class="case-detail">64-char hex token verified with hash_equals</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-10</code></td><td><strong>Rút gọn chuỗi tiếng Việt UTF-8 bằng limitText() không vỡ ký tự</strong><div class="case-detail">Đắc Nhân Tâm là cuốn...</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.6 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>UT-11</code></td><td><strong>Fallback ảnh bìa getBookCoverUrl() trả về ảnh mặc định SVG khi file không tồn tại</strong><div class="case-detail">fallback=assets/images/default-book.svg | existing=uploads/books/dac_nhan_tam.jpg</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.5 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-2"><div class="suite-head"><div><h2>Integration Testing</h2><p>Kiểm thử tích hợp giữa tầng nghiệp vụ PHP và cơ sở dữ liệu MySQL (Transaction, FK, Reputation, Overdue Sync, Password Migration).</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 146.2 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>IT-01</code></td><td><strong>Kết nối MySQLi UTF-8mb4 và tồn tại đủ 10 bảng chuẩn hóa</strong><div class="case-detail">10 bảng: books, categories, notifications, order_items, orders, reputation_logs, reviews, settings, users, wishlists</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">1.7 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>IT-02</code></td><td><strong>adjustReputation() giới hạn biên [0, 100], ghi log vào reputation_logs và tạo notification</strong><div class="case-detail">cap=100, floor=0, logs=2, notifs=2</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">9.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>IT-03</code></td><td><strong>verifyAndUpgradePassword() tự động nâng cấp mật khẩu MD5 cũ lên bcrypt</strong><div class="case-detail">MD5 -&gt; bcrypt ($2y$) upgraded transparently</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">108.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>IT-04</code></td><td><strong>syncOverdueOrders() tự động chuyển đơn quá hạn, trừ -10 điểm đúng 1 lần (Idempotent)</strong><div class="case-detail">status=overdue, rep: 85 -&gt; 75 (chạy 2 lần chỉ trừ 1 lần)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">24.9 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>IT-05</code></td><td><strong>Ràng buộc toàn vẹn khóa ngoại: Chặn xóa danh mục đang chứa sách (ON DELETE RESTRICT)</strong><div class="case-detail">MySQL Foreign Key ON DELETE RESTRICT enforced</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">1.9 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>IT-06</code></td><td><strong>getAppSettings() tải đủ cấu hình ngân hàng VietQR và phí phạt quá hạn</strong><div class="case-detail">BIN=970436, late_fee=5000đ/ngày</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.2 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-3"><div class="suite-head"><div><h2>System / E2E Testing</h2><p>Kiểm thử toàn trình từ đầu đến cuối qua HTTP thực tế trên Apache/MySQL cho cả luồng Độc giả và Quản trị viên.</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 881.1 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>E2E-01</code></td><td><strong>Đăng ký tài khoản mới (khởi tạo 70 điểm — Hạng Bạc) &amp; đăng nhập</strong><div class="case-detail">User=qa_reader_5056</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">184.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-02</code></td><td><strong>Thành viên Hạng Bạc (70 điểm) bị chặn mượn Sách Mới nhưng mượn được Sách Cũ</strong><div class="case-detail">Sách mới bị chặn, Sách cũ thêm vào giỏ thành công</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">98.5 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-03</code></td><td><strong>Wishlist toggle (lưu &amp; hiển thị trong trang cá nhân)</strong><div class="case-detail">Book #3 saved to wishlist</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">43.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-04</code></td><td><strong>Đặt mượn sách lỗi ngày (ngày trả &lt; ngày lấy) bị hệ thống từ chối</strong><div class="case-detail">Rejected invalid date range</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">92.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-05</code></td><td><strong>Đặt mượn hợp lệ -&gt; trừ tồn kho -&gt; tạo đơn hàng &amp; chi tiết timeline</strong><div class="case-detail">Order #2 | stock: 5 -&gt; 4</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">22.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-06</code></td><td><strong>Chặn đặt trùng cùng cuốn sách trong khoảng thời gian chồng chéo</strong><div class="case-detail">Overlap booking prevented</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">100.4 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-07</code></td><td><strong>Khách tự hủy đơn đang ở trạng thái Pending -&gt; hoàn kho chính xác</strong><div class="case-detail">Order #3 cancelled, stock restored=3</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">111.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-08</code></td><td><strong>Admin đăng nhập, Dashboard Chart.js và quản lý Danh mục (Thêm -&gt; Sửa -&gt; Xóa)</strong><div class="case-detail">Category Add/Edit/Delete verified</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">87.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-09</code></td><td><strong>Admin xác nhận cọc -&gt; Lập biên bản trả nguyên vẹn -&gt; Hoàn kho &amp; cộng +2 điểm</strong><div class="case-detail">Order #2 returned | rep: 85 -&gt; 87 | stock=5</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">40.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-10</code></td><td><strong>Độc giả đã mượn sách gửi đánh giá 5 sao -&gt; hiển thị ngay trên chi tiết sách</strong><div class="case-detail">5-star review published</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">40.7 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>E2E-11</code></td><td><strong>Admin in phiếu mượn/trả và xuất báo cáo doanh thu CSV UTF-8 BOM</strong><div class="case-detail">Print OK + CSV BOM verified (412 bytes)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">60.8 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-4"><div class="suite-head"><div><h2>Cross-browser Testing</h2><p>Kiểm tra khả năng tương thích đa trình duyệt (Chrome, Edge, Firefox, Safari) về chuẩn HTML5, CSS vendor prefixes, responsive breakpoints và fallback JS.</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 155.8 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>CB-01</code></td><td><strong>Phản hồi chuẩn HTML5 + UTF-8 + Viewport trên 4 User-Agent (Chrome, Firefox, Safari, Edge)</strong><div class="case-detail">Chrome✓ | Firefox✓ | Safari✓ | Edge✓</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">140.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>CB-02</code></td><td><strong>CSS chứa đầy đủ chuẩn &amp; prefix Safari (-webkit-backdrop-filter, -webkit-background-clip, background-clip)</strong><div class="case-detail">Standard + WebKit vendor prefixes verified</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">1.5 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>CB-03</code></td><td><strong>CSS hỗ trợ đầy đủ Responsive Breakpoints (Desktop, Tablet &lt;= 960px, Mobile &lt;= 768px) &amp; menu mobile</strong><div class="case-detail">Breakpoints 960px / 900px / 768px &amp; mobile drawer ready</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>CB-04</code></td><td><strong>JavaScript chỉ dùng API chuẩn trình duyệt hiện đại và có fallback khi thiếu IntersectionObserver</strong><div class="case-detail">Feature detection &amp; passive scroll listeners verified</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.4 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>CB-05</code></td><td><strong>Ảnh bìa mặc định sử dụng SVG chuẩn đa trình duyệt &amp; toàn bộ tài nguyên tĩnh trả về HTTP 200</strong><div class="case-detail">style.css:200, admin.css:200, main.js:200, default-book.svg:200</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">13.3 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-5"><div class="suite-head"><div><h2>Performance Testing</h2><p>Đo thời gian phản hồi (Avg/P95), dung lượng HTML, khả năng chịu tải liên tiếp và chỉ mục (Index) cơ sở dữ liệu.</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 821.8 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>PF-01</code></td><td><strong>Thời gian phản hồi Trang chủ (index.php) (ngưỡng trung bình &lt;= 450ms)</strong><div class="case-detail">Avg=22.5ms | P95=31.58ms | HTML=17.7KB (5 lượt)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">119.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-02</code></td><td><strong>Thời gian phản hồi Chi tiết sách (book-detail.php) (ngưỡng trung bình &lt;= 450ms)</strong><div class="case-detail">Avg=10.7ms | P95=23.02ms | HTML=9.4KB (5 lượt)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">60.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-03</code></td><td><strong>Thời gian phản hồi Tìm kiếm sách (search.php) (ngưỡng trung bình &lt;= 450ms)</strong><div class="case-detail">Avg=18.4ms | P95=36.64ms | HTML=6.4KB (5 lượt)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">98.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-04</code></td><td><strong>Thời gian phản hồi Trang quy định (policy.php) (ngưỡng trung bình &lt;= 400ms)</strong><div class="case-detail">Avg=22.3ms | P95=30.52ms | HTML=9.5KB (5 lượt)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">118.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-05</code></td><td><strong>Thời gian phản hồi Trang đăng nhập (auth/login.php) (ngưỡng trung bình &lt;= 400ms)</strong><div class="case-detail">Avg=17.1ms | P95=29.63ms | HTML=2KB (5 lượt)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">92.5 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-06</code></td><td><strong>Chịu tải burst 15 request liên tiếp không lỗi HTTP 5xx hoặc timeout</strong><div class="case-detail">15/15 HTTP 200 | Throughput ≈ 45.1 req/s</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">333.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>PF-07</code></td><td><strong>Kiểm tra chỉ mục (Index) MySQL tối ưu cho truy vấn orders &amp; books (EXPLAIN)</strong><div class="case-detail">orders keys=idx_orders_user,idx_orders_status | books keys=idx_books_category</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.6 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-6"><div class="suite-head"><div><h2>Accessibility Testing</h2><p>Kiểm tra tiêu chuẩn truy cập WCAG 2.1 (ngôn ngữ, tiêu đề, landmark ngữ nghĩa, alt ảnh, nhãn biểu mẫu, bàn phím &amp; giảm chuyển động).</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 1.2 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-01</code></td><td><strong>Tất cả trang đều khai báo &lt;html lang=&quot;vi&quot;&gt; và có thẻ &lt;title&gt; hợp lệ</strong><div class="case-detail">6/6 trang đạt chuẩn</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-02</code></td><td><strong>Mỗi trang đều có đúng 1 thẻ heading chính &lt;h1&gt; để hỗ trợ trình đọc màn hình</strong><div class="case-detail">Tất cả 6 trang đều có duy nhất 1 thẻ &lt;h1&gt;</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-03</code></td><td><strong>Trang chính có Skip-to-content link, &lt;nav aria-label&gt; và landmark &lt;main id=&quot;main-content&quot;&gt;</strong><div class="case-detail">Skip-link + &lt;nav aria-label&gt; + &lt;main id=&quot;main-content&quot;&gt; verified</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-04</code></td><td><strong>Toàn bộ thẻ &lt;img&gt; trên các trang công khai đều có thuộc tính alt</strong><div class="case-detail">Kiểm tra 20 ảnh — 0 ảnh thiếu mô tả alt</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-05</code></td><td><strong>Các ô nhập liệu tìm kiếm và chọn lọc đều có aria-label hoặc &lt;label&gt; rõ ràng</strong><div class="case-detail">Search &amp; filter controls accessible via ARIA labels</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>A11Y-06</code></td><td><strong>CSS hỗ trợ điều hướng bàn phím (:focus-visible) và tôn trọng chế độ giảm chuyển động (prefers-reduced-motion)</strong><div class="case-detail">Keyboard focus ring &amp; reduced-motion rules present in both Frontend &amp; Admin</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.9 ms</td></tr></tbody></table></div></section><section class="suite-card" id="suite-7"><div class="suite-head"><div><h2>Security Testing</h2><p>Kiểm thử an toàn bảo mật ứng dụng Web (OWASP Top 10: Broken Access Control, SQLi, XSS, CSRF, Session Cookies &amp; File Upload RCE).</p></div><div class="suite-meta"><span class="status-badge pill-pass">PASS (100%)</span><span class="duration-chip">⏱ 496.1 ms</span></div></div><div class="table-wrap"><table><thead><tr><th style="width:100px;">Mã TC</th><th>Kịch bản & Kết quả chi tiết</th><th style="width:100px;">Trạng thái</th><th style="width:110px;">Thời gian</th></tr></thead><tbody><tr class="case-row row-pass" data-status="pass"><td><code>SEC-01</code></td><td><strong>Broken Access Control: Khách chưa đăng nhập bị chặn trên toàn bộ trang &amp; action của Admin</strong><div class="case-detail">11/11 endpoint bị chặn (302 -&gt; login)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">213.8 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-02</code></td><td><strong>Privilege Escalation: Tài khoản User thường không thể truy cập khu vực Admin</strong><div class="case-detail">User -&gt; /admin/index.php (302), export-revenue (302)</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">44.9 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-03</code></td><td><strong>Session Cookie Security: Thiết lập cờ HttpOnly và SameSite=Lax</strong><div class="case-detail">Set-Cookie contains HttpOnly &amp; SameSite=Lax</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">0.0 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-04</code></td><td><strong>SQL Injection: Payload tấn công trên login, search, index và book-detail bị vô hiệu hóa</strong><div class="case-detail">SQLi bypass login blocked + Prepared Statements safe</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">64.3 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-05</code></td><td><strong>Reflected XSS: Payload &lt;script&gt; trên thanh tìm kiếm bị escape an toàn</strong><div class="case-detail">Payload escaped to &amp;lt;script&amp;gt;</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">38.1 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-06</code></td><td><strong>CSRF Protection: Chặn request POST không có hoặc sai csrf_token</strong><div class="case-detail">Missing/forged CSRF tokens rejected cleanly</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">86.2 ms</td></tr><tr class="case-row row-pass" data-status="pass"><td><code>SEC-07</code></td><td><strong>File Upload Security: uploadBookCover() từ chối file PHP giả mạo đuôi .jpg &amp; .htaccess chặn chạy PHP trong uploads/</strong><div class="case-detail">Fake PHP rejected (Chỉ chấp nhận định dạng ảnh JPG, PNG hoặc WEBP.) | Apache /uploads/*.php -&gt; HTTP 403</div></td><td><span class="status-badge pill-pass">PASS</span></td><td class="num">48.7 ms</td></tr></tbody></table></div></section>
+    </main>
+</div>
+
+<script>
+function scrollToSuite(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+let activeStatus = 'all';
+let activeQuery = '';
+function applyFilters() {
+    document.querySelectorAll('.case-row').forEach(tr => {
+        const stOk = activeStatus === 'all' || tr.dataset.status === activeStatus;
+        const qOk = activeQuery === '' || tr.textContent.toLowerCase().includes(activeQuery);
+        tr.style.display = (stOk && qOk) ? '' : 'none';
+    });
+}
+function filterCases(st, btn) {
+    activeStatus = st;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+}
+function searchCases(q) {
+    activeQuery = q.trim().toLowerCase();
+    applyFilters();
+}
+</script>
+</body>
+</html>

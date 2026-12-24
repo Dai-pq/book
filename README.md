@@ -49,3 +49,27 @@ Nền tảng web chia sẻ và cho thuê sách vật lý cộng đồng xây d�
 | :--- | :--- | :--- | :---: |
 | **Admin** | `admin` | `123456` | 100 |
 | **User** | `user` | `123456` | 85 |
+
+
+---
+
+## 🧪 Bộ Kiểm Thử Toàn Diện 7 Cấp Độ & Báo Cáo HTML
+
+Dự án tích hợp sẵn bộ kịch bản kiểm thử tự động bao phủ đầy đủ 7 cấp độ kiểm thử và xuất báo cáo HTML tương tác:
+
+| Cấp độ kiểm thử | File kịch bản | Phạm vi kiểm tra |
+| :--- | :--- | :--- |
+| **Unit Testing** | `tests/suites/UnitTestSuite.php` | Hàm nghiệp vụ thuần túy, định dạng tiền tệ, 4 hạng uy tín, ngày quá hạn, CSRF, UTF-8, fallback ảnh. |
+| **Integration Testing** | `tests/suites/IntegrationTestSuite.php` | Kết nối 10 bảng MySQL, giới hạn điểm `[0..100]` + logs + notifications, tự nâng cấp MD5→bcrypt, quét quá hạn idempotent, khóa ngoại FK. |
+| **System / E2E Testing** | `tests/suites/SystemE2ETestSuite.php` | Đăng ký/Đăng nhập, quy chế Hạng Bạc/Vàng, Wishlist, validate ngày, đặt mượn trừ kho, chặn trùng lịch, tự hủy đơn, CRUD danh mục, biên bản trả sách, đánh giá 5⭐, in phiếu & xuất CSV. |
+| **Cross-browser Testing** | `tests/suites/CrossBrowserTestSuite.php` | HTML5/UTF-8/Viewport trên 4 User-Agent (Chrome, Firefox, Safari, Edge), prefix `-webkit-`, responsive breakpoints, feature detection JS, HTTP 200 tài nguyên tĩnh. |
+| **Performance Testing** | `tests/suites/PerformanceTestSuite.php` | Đo Avg/P95 thời gian phản hồi, dung lượng HTML, chịu tải 15 request liên tiếp, kiểm tra Index MySQL (`EXPLAIN`). |
+| **Accessibility Testing** | `tests/suites/AccessibilityTestSuite.php` | Chuẩn WCAG 2.1: `<html lang="vi">`, `<title>`, duy nhất `<h1>`, skip-link, landmark `<main>`/`<nav>`, `alt` ảnh, ARIA labels, `:focus-visible`, `prefers-reduced-motion`. |
+| **Security Testing** | `tests/suites/SecurityTestSuite.php` | Chặn truy cập trái phép Admin (anon & user thường), cờ `HttpOnly`/`SameSite=Lax`, SQL Injection, Reflected XSS, CSRF, upload giả mạo PHP & `.htaccess` 403. |
+
+### Cách chạy kiểm thử & xem báo cáo HTML
+```bash
+php tests/run_all.php
+```
+Sau khi chạy xong, mở trình duyệt xem báo cáo HTML tương tác tại:
+`http://localhost/book_sharing_system/tests/reports/test-report.html`
