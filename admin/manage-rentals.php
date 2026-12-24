@@ -1,194 +1,369 @@
-<?php 
-include '../config/db.php'; 
+<?php
+require_once __DIR__ . '/../includes/bootstrap.php';
+requireAdmin($conn, '../');
 
-// Xử lý tìm kiếm
-$search = isset($_GET['search']) ? mysqli_real_escape_string($conn, $_GET['search']) : '';
-$where_clause = "";
-if ($search) {
-    $where_clause = " WHERE orders.id LIKE '%$search%' OR users.username LIKE '%$search%' ";
+$pageTitle = 'Quản lý mượn trả - Admin';
+
+$search = trim((string)($_GET['search'] ?? ''));
+$statusFilter = trim((string)($_GET['status'] ?? ''));
+
+$where = [];
+$params = [];
+$types = '';
+
+if ($search !== '') {
+    $where[] = "(CAST(o.id AS CHAR) LIKE ? OR u.username LIKE ? OR o.customer_name LIKE ? OR o.customer_phone LIKE ?)";
+    $like = '%' . $search . '%';
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $types .= 'ssss';
 }
 
-// Truy vấn lấy thông tin mượn sách từ bảng orders
-$sql = "SELECT orders.*, users.username,
-               (SELECT GROUP_CONCAT(books.title SEPARATOR ' | ') 
-                FROM order_items 
-                JOIN books ON order_items.book_id = books.id 
-                WHERE order_items.order_id = orders.id) as book_titles
-        FROM orders 
-        JOIN users ON orders.user_id = users.id 
-        $where_clause
-        ORDER BY CASE WHEN orders.status = 'overdue' THEN 1 ELSE 2 END, orders.order_date DESC";
-$orders = $conn->query($sql);
+if ($statusFilter !== '' && in_array($statusFilter, getAllowedOrderStatuses(), true)) {
+    $where[] = "o.status = ?";
+    $params[] = $statusFilter;
+    $types .= 's';
+}
 
-include 'header.php'; 
+$sql = "SELECT o.*, u.username,
+               (SELECT GROUP_CONCAT(CONCAT(b.title, ' (', IF(oi.book_condition='new','Mới','Cũ'), ')') SEPARATOR ' | ')
+                FROM order_items oi
+                JOIN books b ON oi.book_id = b.id
+                WHERE oi.order_id = o.id) AS book_titles,
+               (SELECT COALESCE(SUM(b.book_value), 0)
+                FROM order_items oi
+                JOIN books b ON oi.book_id = b.id
+                WHERE oi.order_id = o.id) AS total_book_value
+        FROM orders o
+        JOIN users u ON o.user_id = u.id";
+
+if (!empty($where)) {
+    $sql .= " WHERE " . implode(' AND ', $where);
+}
+
+$sql .= " ORDER BY CASE WHEN o.status = 'overdue' THEN 1 WHEN o.status = 'pending' THEN 2 ELSE 3 END, o.order_date DESC";
+
+$stmt = $conn->prepare($sql);
+if ($types !== '') {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+$settings = getAppSettings($conn);
+$bankBin = $settings['bank_bin'] ?? '970436';
+$bankAccount = $settings['bank_account'] ?? '';
+$bankName = $settings['bank_name'] ?? '';
+$lateFeePerDay = (float)($settings['late_fee_per_day'] ?? 5000);
+
+include 'header.php';
 ?>
-<title>Quản lý mượn trả</title>
-<main>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-        <h1 style="margin: 0; display: flex; align-items: center; gap: 10px;">🤝 Danh sách đơn</h1>
-        
-        <!-- Form Tìm Kiếm -->
-        <form action="manage-rentals.php" method="GET" style="display: flex; gap: 5px;">
-            <input type="text" name="search" value="<?php echo htmlspecialchars($search); ?>" placeholder="Tìm mã đơn, tên khách..." style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 220px; outline: none;">
-            <button type="submit" style="background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold;">Tìm</button>
-            <?php if($search): ?>
-                <a href="manage-rentals.php" style="background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; text-decoration: none;">Xóa</a>
+
+<div class="page-header">
+    <h1>🤝 Quản lý đơn mượn / trả (<?php echo count($orders); ?>)</h1>
+
+    <div class="filter-bar">
+        <form action="manage-rentals.php" method="GET" class="filter-bar">
+            <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="Tìm mã đơn, tên, SĐT..." class="form-control" style="width: 210px;">
+            <select name="status" class="form-control" style="width: 170px;">
+                <option value="">Tất cả trạng thái</option>
+                <?php foreach (getAllowedOrderStatuses() as $st):
+                    $m = getOrderStatusMeta($st);
+                ?>
+                    <option value="<?php echo e($st); ?>" <?php echo $statusFilter === $st ? 'selected' : ''; ?>>
+                        <?php echo e($m['label']); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-primary">Lọc</button>
+            <?php if ($search !== '' || $statusFilter !== ''): ?>
+                <a href="manage-rentals.php" class="btn btn-secondary">Xóa lọc</a>
             <?php endif; ?>
         </form>
-
-        <button onclick="document.getElementById('bankModal').style.display='block'" style="background: #2ecc71; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold;">🏦 Cấu hình ngân hàng</button>
+        <button type="button" onclick="openModal('bankModal')" class="btn btn-success">🏦 Cấu hình thanh toán</button>
     </div>
-    <div class="admin-card">
+</div>
+
+<div class="admin-card">
+    <div class="table-responsive">
         <table>
             <thead>
                 <tr>
-                    <th>Người mượn / Ngày đặt</th>
-                    <th>Sách</th>
-                    <th>Hạn trả</th>
-                    <th>Tổng tiền</th>
+                    <th>Mã đơn / Khách hàng</th>
+                    <th>Sách mượn</th>
+                    <th>Lịch mượn & Trả</th>
+                    <th>Tài chính</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>
                 </tr>
             </thead>
             <tbody>
-                <?php while($row = $orders->fetch_assoc()): ?>
-                <tr>
-                    <td>
-                        <b><?php echo htmlspecialchars($row['username']); ?></b><br>
-                        <small style="color: #7f8c8d;"><?php echo date('d/m/Y H:i', strtotime($row['order_date'])); ?></small><br>
-                        <span style="font-size: 0.85rem; color: #3498db;">Mã đơn: #<?php echo $row['id']; ?></span>
-                    </td>
-                    <td>
-                        <div style="font-size: 0.95rem;">
-                            <?php 
-                                $titles = explode(' | ', $row['book_titles']);
-                                foreach($titles as $t) {
-                                    echo "• " . htmlspecialchars($t) . "<br>";
-                                }
+                <?php if (empty($orders)): ?>
+                    <tr><td colspan="6" style="text-align: center; color: var(--admin-muted); padding: 36px;">Chưa có đơn hàng phù hợp.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($orders as $row):
+                        $meta = getOrderStatusMeta($row['status']);
+                        $overdueDays = in_array($row['status'], ['borrowing', 'overdue'], true) ? calculateOverdueDays($row['due_date']) : 0;
+                        $estLateFee = $overdueDays * $lateFeePerDay;
+                    ?>
+                    <tr>
+                        <td>
+                            <strong style="color: var(--admin-primary);">#<?php echo (int)$row['id']; ?></strong>
+                            <span style="color: var(--admin-muted); font-size: 0.82rem;">• <?php echo date('d/m/Y H:i', strtotime($row['order_date'])); ?></span><br>
+                            <strong><?php echo e($row['customer_name']); ?></strong> (<?php echo e($row['username']); ?>)<br>
+                            <small style="color: var(--admin-muted);">📞 <?php echo e($row['customer_phone']); ?></small>
+                        </td>
+                        <td style="max-width: 260px;">
+                            <?php
+                            $titles = !empty($row['book_titles']) ? explode(' | ', $row['book_titles']) : [];
+                            foreach ($titles as $t):
                             ?>
-                        </div>
-                    </td>
-                    <td><?php echo ($row['due_date'] != '0000-00-00') ? date('d/m/Y', strtotime($row['due_date'])) : 'Chưa hẹn'; ?></td>
-                    <td style="line-height: 1.5;">
-                        <span style="color: #7f8c8d; font-size: 0.9rem;">Thuê:</span> <b style="color: #3498db;"><?php echo number_format($row['total_price'], 0, ',', '.'); ?>đ</b><br>
-                        <span style="color: #7f8c8d; font-size: 0.9rem;">Cọc:</span> <b style="color: #e74c3c;"><?php echo number_format($row['total_deposit'], 0, ',', '.'); ?>đ</b>
-                    </td>
-                    <td>
-                        <span class="status-pill status-<?php echo $row['status']; ?>">
-                            <?php echo strtoupper($row['status']); ?>
-                        </span>
-                    </td>
-                    <td>
-                        <form action="actions/update-status.php" method="POST" style="display: flex; flex-direction: column; gap: 5px;">
-                            <input type="hidden" name="rental_id" value="<?php echo $row['id']; ?>">
-                            <div style="display: flex; gap: 5px;">
-                                <select name="new_status" style="padding: 5px; border-radius: 4px; border: 1px solid #ddd; width: 100%;">
-                                    <option value="pending" <?php if($row['status'] == 'pending') echo 'selected'; ?>>Chờ</option>
-                                    <option value="confirmed" <?php if($row['status'] == 'confirmed') echo 'selected'; ?>>Đã xác nhận</option>
-                                    <option value="borrowing" <?php if($row['status'] == 'borrowing') echo 'selected'; ?>>Đang mượn</option>
-                                    <option value="returned" <?php if($row['status'] == 'returned') echo 'selected'; ?>>Đã trả</option>
-                                    <option value="overdue" <?php if($row['status'] == 'overdue') echo 'selected'; ?>>Quá hạn</option>
-                                    <option value="cancelled" <?php if($row['status'] == 'cancelled') echo 'selected'; ?>>Đã hủy</option>
+                                <div style="font-size: 0.9rem; margin-bottom: 3px;">• <?php echo e($t); ?></div>
+                            <?php endforeach; ?>
+                        </td>
+                        <td style="white-space: nowrap; font-size: 0.9rem;">
+                            <div>Lấy: <strong><?php echo date('d/m/Y', strtotime($row['pickup_date'])); ?></strong></div>
+                            <div>Hạn: <strong style="color: <?php echo $overdueDays > 0 ? '#dc2626' : 'inherit'; ?>;"><?php echo date('d/m/Y', strtotime($row['due_date'])); ?></strong></div>
+                            <?php if ($overdueDays > 0): ?>
+                                <small style="color: #dc2626; font-weight: 700;">Trễ <?php echo $overdueDays; ?> ngày</small>
+                            <?php elseif (!empty($row['returned_at'])): ?>
+                                <small style="color: #059669;">Trả: <?php echo date('d/m/Y', strtotime($row['returned_at'])); ?></small>
+                            <?php endif; ?>
+                        </td>
+                        <td style="white-space: nowrap; font-size: 0.9rem;">
+                            <div>Thuê: <strong style="color: var(--admin-primary);"><?php echo formatMoney($row['total_price']); ?></strong></div>
+                            <div>Cọc: <strong style="color: #dc2626;"><?php echo formatMoney($row['total_deposit']); ?></strong></div>
+                            <?php if ((float)$row['late_fee'] > 0 || (float)$row['damage_fee'] > 0): ?>
+                                <div style="color: #b45309; font-size: 0.82rem;">Phạt: <?php echo formatMoney((float)$row['late_fee'] + (float)$row['damage_fee']); ?></div>
+                            <?php endif; ?>
+                            <?php if ($row['status'] === 'returned'): ?>
+                                <div style="color: #059669; font-size: 0.84rem; font-weight: 700;">Hoàn cọc: <?php echo formatMoney($row['refund_amount']); ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <span class="status-pill <?php echo e($meta['class']); ?>"><?php echo e($meta['label']); ?></span>
+                            <?php if ((int)$row['deposit_paid'] === 1): ?>
+                                <div style="font-size: 0.78rem; color: #059669; margin-top: 4px; font-weight: 600;">✓ Đã thu cọc</div>
+                            <?php endif; ?>
+                        </td>
+                        <td style="min-width: 220px;">
+                            <form action="actions/update-status.php" method="POST" style="display: flex; gap: 5px; margin-bottom: 6px;">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="rental_id" value="<?php echo (int)$row['id']; ?>">
+                                <select name="new_status" class="form-control" style="padding: 5px 8px; font-size: 0.84rem;">
+                                    <?php foreach (getAllowedOrderStatuses() as $st):
+                                        $m = getOrderStatusMeta($st);
+                                    ?>
+                                        <option value="<?php echo e($st); ?>" <?php echo $row['status'] === $st ? 'selected' : ''; ?>>
+                                            <?php echo e($m['label']); ?>
+                                        </option>
+                                    <?php endforeach; ?>
                                 </select>
-                                <button type="submit" style="background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">Lưu</button>
-                            </div>
-                            
-                            <?php if($row['status'] == 'pending' || $row['status'] == 'confirmed'): ?>
-                                <button type="button" onclick="showQRModal(<?php echo $row['id']; ?>, <?php echo $row['total_price'] + $row['total_deposit']; ?>)" style="background: #2ecc71; color: white; border: none; padding: 5px; border-radius: 4px; font-size: 0.85rem; cursor: pointer;">QR thanh toán đơn</button>
-                                <a href="actions/confirm-payment.php?id=<?php echo $row['id']; ?>&type=deposit" style="background: #f39c12; color: white; text-align: center; text-decoration: none; padding: 5px; border-radius: 4px; font-size: 0.85rem; display: block; margin-top: 5px;">Xác nhận nhận cọc</a>
-                            <?php endif; ?>
+                                <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+                            </form>
 
-                            <?php if($row['status'] == 'returned'): ?>
-                                <div style="margin-top: 10px; padding: 5px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 4px; font-size: 0.85rem; color: #856404; text-align: center;">
-                                    Hoàn khách: <br><b><?php echo number_format($row['total_deposit'], 0, ',', '.'); ?>đ</b>
-                                </div>
-                            <?php endif; ?>
-                        </form>
-                    </td>
-                </tr>
-                <?php endwhile; ?>
+                            <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                <?php if (in_array($row['status'], ['pending', 'confirmed'], true)): ?>
+                                    <button type="button" onclick="showQRModal(<?php echo (int)$row['id']; ?>, <?php echo (float)$row['total_price'] + (float)$row['total_deposit']; ?>)" class="btn btn-success btn-sm">QR Thu tiền</button>
+                                    <form action="actions/confirm-payment.php" method="POST" style="margin: 0;">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>">
+                                        <input type="hidden" name="type" value="deposit">
+                                        <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Xác nhận đã nhận tiền cọc và bàn giao sách?');">Nhận cọc</button>
+                                    </form>
+                                <?php endif; ?>
+
+                                <?php if (in_array($row['status'], ['borrowing', 'overdue'], true)): ?>
+                                    <button type="button"
+                                        class="btn btn-success btn-sm"
+                                        onclick="openReturnModal(<?php echo (int)$row['id']; ?>, <?php echo (float)$row['total_deposit']; ?>, <?php echo $overdueDays; ?>, <?php echo $estLateFee; ?>, <?php echo (float)$row['total_book_value']; ?>)">
+                                        📋 Lập biên bản trả
+                                    </button>
+                                <?php endif; ?>
+
+                                <a href="print-order.php?id=<?php echo (int)$row['id']; ?>" target="_blank" class="btn btn-secondary btn-sm">🖨️ In phiếu</a>
+                            </div>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>
-</main>
+</div>
 
-<?php
-$settings_res = $conn->query("SELECT * FROM settings");
-$settings = [];
-while($srow = $settings_res->fetch_assoc()){
-    $settings[$srow['setting_key']] = $srow['setting_value'];
-}
-$bank_bin = $settings['bank_bin'] ?? '970436';
-$bank_account = $settings['bank_account'] ?? '';
-$bank_name = $settings['bank_name'] ?? '';
-?>
-
-<!-- Modal Cấu hình Ngân hàng -->
-<div id="bankModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999;">
-    <div style="background:white; width:400px; margin: 100px auto; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
-        <h3 style="margin-top:0; color: #2c3e50;">🏦 Cấu hình Ngân Hàng</h3>
+<!-- Modal Cấu hình Ngân hàng & Phí phạt -->
+<div id="bankModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>🏦 Cấu hình Thanh toán & Phí phạt</h3>
+            <button type="button" class="modal-close" onclick="closeModal('bankModal')">&times;</button>
+        </div>
         <form action="actions/save-bank.php" method="POST">
-            <div style="margin-bottom: 15px;">
-                <label style="font-size: 0.9rem; color: #7f8c8d;">Ngân Hàng:</label>
-                <select name="bank_bin" style="width:100%; padding:10px; margin-top:5px; border:1px solid #ddd; border-radius:4px; box-sizing: border-box;">
-                    <option value="970436" <?php if($bank_bin == '970436') echo 'selected'; ?>>Vietcombank (VCB)</option>
-                    <option value="970415" <?php if($bank_bin == '970415') echo 'selected'; ?>>VietinBank (CTG)</option>
-                    <option value="970418" <?php if($bank_bin == '970418') echo 'selected'; ?>>BIDV</option>
-                    <option value="970405" <?php if($bank_bin == '970405') echo 'selected'; ?>>Agribank (VBA)</option>
-                    <option value="970422" <?php if($bank_bin == '970422') echo 'selected'; ?>>MBBank (MB)</option>
-                    <option value="970407" <?php if($bank_bin == '970407') echo 'selected'; ?>>Techcombank (TCB)</option>
-                    <option value="970416" <?php if($bank_bin == '970416') echo 'selected'; ?>>ACB</option>
-                    <option value="970432" <?php if($bank_bin == '970432') echo 'selected'; ?>>VPBank (VPB)</option>
-                    <option value="970423" <?php if($bank_bin == '970423') echo 'selected'; ?>>TPBank (TPB)</option>
-                    <option value="970403" <?php if($bank_bin == '970403') echo 'selected'; ?>>Sacombank (STB)</option>
-                    <option value="970437" <?php if($bank_bin == '970437') echo 'selected'; ?>>HDBank</option>
-                    <option value="970441" <?php if($bank_bin == '970441') echo 'selected'; ?>>VIB</option>
-                    <option value="970443" <?php if($bank_bin == '970443') echo 'selected'; ?>>SHB</option>
-                    <option value="970440" <?php if($bank_bin == '970440') echo 'selected'; ?>>SeABank</option>
+            <?php echo csrf_field(); ?>
+            <div class="form-group">
+                <label>Ngân hàng nhận thanh toán (VietQR)</label>
+                <select name="bank_bin" class="form-control">
+                    <?php
+                    $banks = [
+                        '970436' => 'Vietcombank (VCB)',
+                        '970415' => 'VietinBank (CTG)',
+                        '970418' => 'BIDV',
+                        '970405' => 'Agribank (VBA)',
+                        '970422' => 'MBBank (MB)',
+                        '970407' => 'Techcombank (TCB)',
+                        '970416' => 'ACB',
+                        '970432' => 'VPBank (VPB)',
+                        '970423' => 'TPBank (TPB)',
+                        '970403' => 'Sacombank (STB)',
+                    ];
+                    foreach ($banks as $bin => $label):
+                    ?>
+                        <option value="<?php echo $bin; ?>" <?php echo $bankBin === $bin ? 'selected' : ''; ?>><?php echo e($label); ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
-            <div style="margin-bottom: 15px;">
-                <label style="font-size: 0.9rem; color: #7f8c8d;">Số Tài Khoản:</label>
-                <input type="text" name="bank_account" value="<?php echo htmlspecialchars($bank_account); ?>" placeholder="Nhập số tài khoản" style="width:100%; padding:10px; margin-top:5px; border:1px solid #ddd; border-radius:4px; box-sizing: border-box;">
+            <div class="form-group">
+                <label>Số tài khoản</label>
+                <input type="text" name="bank_account" class="form-control" value="<?php echo e($bankAccount); ?>" required>
             </div>
-            <div style="margin-bottom: 20px;">
-                <label style="font-size: 0.9rem; color: #7f8c8d;">Tên Chủ Tài Khoản:</label>
-                <input type="text" name="bank_name" value="<?php echo htmlspecialchars($bank_name); ?>" placeholder="Viết hoa không dấu" style="width:100%; padding:10px; margin-top:5px; border:1px solid #ddd; border-radius:4px; box-sizing: border-box;">
+            <div class="form-group">
+                <label>Tên chủ tài khoản (viết hoa không dấu)</label>
+                <input type="text" name="bank_name" class="form-control" value="<?php echo e($bankName); ?>" required>
             </div>
-            <div style="display:flex; justify-content:space-between;">
-                <button type="button" onclick="document.getElementById('bankModal').style.display='none'" style="background:#bdc3c7; color: white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer;">Hủy</button>
-                <button type="submit" style="background:#2ecc71; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer;">Lưu cấu hình</button>
+            <div class="form-group">
+                <label>Phí phạt quá hạn / ngày (VNĐ)</label>
+                <input type="number" name="late_fee_per_day" class="form-control" min="0" step="1000" value="<?php echo (int)$lateFeePerDay; ?>" required>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('bankModal')">Hủy</button>
+                <button type="submit" class="btn btn-success">Lưu cấu hình</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal QR Code -->
-<div id="qrModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999;">
-    <div style="background:white; width:350px; margin: 100px auto; padding: 30px; border-radius: 10px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
-        <h3 style="margin-top:0; color: #2c3e50;">Quét mã thanh toán</h3>
-        <p style="color: #e74c3c; font-weight: bold; font-size: 1.2rem;" id="qrAmountDisplay"></p>
-        <img id="qrImage" src="" alt="QR Code" style="width: 250px; height: 250px; margin: 20px 0; border: 1px solid #eee; border-radius: 10px; padding: 10px;">
-        <p style="font-size: 0.9rem; color: #7f8c8d;">Chuyển khoản với nội dung: <b id="qrContent"></b></p>
-        <button type="button" onclick="document.getElementById('qrModal').style.display='none'" style="background:#3498db; color:white; border:none; padding:10px 30px; border-radius:4px; cursor:pointer; margin-top: 10px; font-weight: bold;">Đóng</button>
+<!-- Modal VietQR -->
+<div id="qrModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width: 380px; text-align: center;">
+        <div class="modal-header">
+            <h3>Quét mã thanh toán</h3>
+            <button type="button" class="modal-close" onclick="closeModal('qrModal')">&times;</button>
+        </div>
+        <p style="color: #dc2626; font-weight: 800; font-size: 1.4rem; margin: 6px 0;" id="qrAmountDisplay"></p>
+        <img id="qrImage" src="" alt="VietQR" style="width: 240px; height: 240px; border: 1px solid var(--admin-border); border-radius: 12px; padding: 8px; margin: 12px auto; display: block;">
+        <p style="font-size: 0.9rem; color: var(--admin-muted);">Nội dung CK: <strong id="qrContent" style="color: var(--admin-text);"></strong></p>
+        <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px;" onclick="closeModal('qrModal')">Đóng</button>
+    </div>
+</div>
+
+<!-- Modal Biên bản Trả sách -->
+<div id="returnModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>📋 Biên bản trả sách — Đơn <span id="retOrderLabel"></span></h3>
+            <button type="button" class="modal-close" onclick="closeModal('returnModal')">&times;</button>
+        </div>
+        <form action="actions/process-return.php" method="POST">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="order_id" id="retOrderId">
+
+            <div style="background: #f8fafc; padding: 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.92rem;">
+                <div>Tiền cọc đã thu: <strong id="retDepositText"></strong></div>
+                <div>Số ngày quá hạn: <strong id="retOverdueText"></strong></div>
+                <div>Phí phạt trễ hạn tự động: <strong id="retLateFeeText" style="color: #dc2626;"></strong></div>
+            </div>
+
+            <div class="form-group">
+                <label>Tình trạng sách khi kiểm tra</label>
+                <select name="return_condition" id="retCondition" class="form-control" onchange="recalcReturn()">
+                    <option value="intact">Nguyên vẹn (+2 điểm nếu đúng hạn)</option>
+                    <option value="minor_damage">Hư hại nhẹ / rách / bẩn (-5 điểm uy tín)</option>
+                    <option value="lost">Mất sách (-20 điểm uy tín & trừ khỏi tổng kho)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Phí bồi thường hư hại / mất sách (VNĐ)</label>
+                <input type="number" name="damage_fee" id="retDamageFee" class="form-control" min="0" step="1000" value="0" oninput="recalcReturn()">
+            </div>
+
+            <div class="form-group">
+                <label>Ghi chú biên bản</label>
+                <textarea name="return_note" class="form-control" rows="2" placeholder="VD: Bìa hơi quăn góc, đã đối chiếu đủ sách..."></textarea>
+            </div>
+
+            <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 14px; border-radius: 10px; margin-bottom: 16px;">
+                <div style="font-size: 0.9rem; color: #065f46;">Số tiền hoàn cọc cho khách:</div>
+                <div id="retRefundText" style="font-size: 1.4rem; font-weight: 800; color: #059669;"></div>
+                <div id="retExtraText" style="font-size: 0.85rem; color: #dc2626; font-weight: 700; display: none;"></div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('returnModal')">Hủy</button>
+                <button type="submit" class="btn btn-success">Xác nhận hoàn tất trả sách</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
+const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + 'đ';
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
 function showQRModal(orderId, amount) {
-    const bin = '<?php echo $bank_bin; ?>';
-    const account = '<?php echo $bank_account; ?>';
-    const name = '<?php echo urlencode($bank_name); ?>';
+    const bin = '<?php echo e($bankBin); ?>';
+    const account = '<?php echo e($bankAccount); ?>';
+    const name = '<?php echo rawurlencode($bankName); ?>';
     const content = `Thanh toan don hang ${orderId}`;
-    
-    // VietQR API Format
-    const qrUrl = `https://img.vietqr.io/image/${bin}-${account}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${name}`;
-    
-    document.getElementById('qrImage').src = qrUrl;
-    document.getElementById('qrAmountDisplay').innerText = new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
+    document.getElementById('qrImage').src = `https://img.vietqr.io/image/${bin}-${account}-compact2.png?amount=${Math.round(amount)}&addInfo=${encodeURIComponent(content)}&accountName=${name}`;
+    document.getElementById('qrAmountDisplay').innerText = fmt(amount);
     document.getElementById('qrContent').innerText = content;
-    document.getElementById('qrModal').style.display = 'block';
+    openModal('qrModal');
+}
+
+let currentRet = { deposit: 0, lateFee: 0, bookValue: 0 };
+
+function openReturnModal(orderId, deposit, overdueDays, lateFee, bookValue) {
+    currentRet = { deposit, lateFee, bookValue };
+    document.getElementById('retOrderId').value = orderId;
+    document.getElementById('retOrderLabel').innerText = '#' + orderId;
+    document.getElementById('retDepositText').innerText = fmt(deposit);
+    document.getElementById('retOverdueText').innerText = overdueDays + ' ngày';
+    document.getElementById('retLateFeeText').innerText = fmt(lateFee);
+    document.getElementById('retCondition').value = 'intact';
+    document.getElementById('retDamageFee').value = 0;
+    recalcReturn();
+    openModal('returnModal');
+}
+
+function recalcReturn() {
+    const cond = document.getElementById('retCondition').value;
+    const damageInput = document.getElementById('retDamageFee');
+    if (cond === 'lost' && Number(damageInput.value) === 0) {
+        damageInput.value = Math.round(currentRet.bookValue);
+    } else if (cond === 'intact') {
+        damageInput.value = 0;
+    }
+    const damage = Math.max(0, Number(damageInput.value) || 0);
+    const totalFee = currentRet.lateFee + damage;
+    const refund = Math.max(0, currentRet.deposit - totalFee);
+    const extra = Math.max(0, totalFee - currentRet.deposit);
+    document.getElementById('retRefundText').innerText = fmt(refund);
+    const extraEl = document.getElementById('retExtraText');
+    if (extra > 0) {
+        extraEl.style.display = 'block';
+        extraEl.innerText = 'Khách cần đóng bù thêm: ' + fmt(extra);
+    } else {
+        extraEl.style.display = 'none';
+    }
 }
 </script>
-
-</body></html>
+</main>
+</body>
+</html>

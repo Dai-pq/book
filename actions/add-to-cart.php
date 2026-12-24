@@ -1,68 +1,67 @@
 <?php
-session_start();
-include '../config/db.php';
-if (!isset($_SESSION['user_id'])) {
-    header("Location: ../auth/login.php");
-    exit();
+require_once __DIR__ . '/../includes/bootstrap.php';
+
+requireLogin('../');
+
+$bookId = isset($_POST['book_id']) ? (int)$_POST['book_id'] : 0;
+$fallback = $bookId > 0 ? "../book-detail.php?id=$bookId" : '../index.php';
+require_valid_csrf($fallback);
+
+$condition = (string)($_POST['condition'] ?? 'new');
+if (!in_array($condition, ['new', 'old'], true)) {
+    setFlash('error', 'Tình trạng sách không hợp lệ.');
+    redirect($fallback);
 }
 
-if (!isset($_SESSION['cart'])) {
+$user = currentUser($conn);
+$tier = getReputationTier((int)$user['reputation_points']);
+
+if ($tier['blocked']) {
+    setFlash('error', 'Điểm uy tín của bạn dưới 50 (' . $user['reputation_points'] . ' điểm). Tính năng mượn sách đang tạm khóa.');
+    redirect($fallback);
+}
+
+if ($condition === 'new' && !$tier['can_borrow_new']) {
+    setFlash('warning', 'Bạn cần tối thiểu 80 điểm uy tín (Hạng Vàng) để mượn sách mới. Hiện bạn có ' . $user['reputation_points'] . ' điểm — hãy chọn Sách cũ nhé!');
+    redirect($fallback);
+}
+
+if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['book_id'])) {
-    $book_id = intval($_POST['book_id']);
-    $condition = $_POST['condition'] ?? 'new';
-
-    $user_id = $_SESSION['user_id'];
-    $user_q = $conn->query("SELECT reputation_points FROM users WHERE id = $user_id");
-    $user_points = $user_q->fetch_assoc()['reputation_points'];
-
-    if ($user_points < 50) {
-        header("Location: ../book-detail.php?id=$book_id&msg=blocked");
-        exit();
+foreach ($_SESSION['cart'] as $item) {
+    if ((int)$item['book_id'] === $bookId) {
+        setFlash('info', 'Cuốn sách này đã có trong giỏ hàng của bạn.');
+        redirect($fallback);
     }
-
-    if ($condition === 'new' && $user_points < 80) {
-        header("Location: ../book-detail.php?id=$book_id&msg=low_rep");
-        exit();
-    }
-
-    // Kiểm tra tồn kho
-    $book_q = $conn->query("SELECT available_new, available_old FROM books WHERE id = $book_id");
-    $book = $book_q->fetch_assoc();
-    
-    if ($condition === 'new' && $book['available_new'] <= 0) {
-        header("Location: ../book-detail.php?id=$book_id&msg=out_of_stock");
-        exit();
-    }
-    if ($condition === 'old' && $book['available_old'] <= 0) {
-        header("Location: ../book-detail.php?id=$book_id&msg=out_of_stock");
-        exit();
-    }
-
-    // Check if book already in cart
-    $exists = false;
-    foreach ($_SESSION['cart'] as $item) {
-        if ($item['book_id'] == $book_id) {
-            $exists = true;
-            break;
-        }
-    }
-
-    if ($exists) {
-        header("Location: ../book-detail.php?id=$book_id&msg=exists");
-        exit();
-    } else {
-        $_SESSION['cart'][] = [
-            'book_id' => $book_id,
-            'condition' => $condition
-        ];
-        header("Location: ../cart.php");
-        exit();
-    }
-} else {
-    header("Location: ../index.php");
-    exit();
 }
-?>
+
+if (count($_SESSION['cart']) >= $tier['max_books']) {
+    setFlash('warning', $tier['name'] . ' chỉ được mượn tối đa ' . $tier['max_books'] . ' cuốn sách mỗi đơn hàng.');
+    redirect($fallback);
+}
+
+$stmt = $conn->prepare("SELECT id, title, available_new, available_old FROM books WHERE id = ?");
+$stmt->bind_param('i', $bookId);
+$stmt->execute();
+$book = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+if (!$book) {
+    setFlash('error', 'Không tìm thấy sách yêu cầu.');
+    redirect('../index.php');
+}
+
+if (($condition === 'new' && (int)$book['available_new'] <= 0) || ($condition === 'old' && (int)$book['available_old'] <= 0)) {
+    setFlash('error', 'Loại sách bạn chọn hiện đã hết trong kho.');
+    redirect($fallback);
+}
+
+$_SESSION['cart'][] = [
+    'book_id' => $bookId,
+    'condition' => $condition,
+];
+
+setFlash('success', 'Đã thêm "' . $book['title'] . '" vào giỏ hàng.');
+redirect('../cart.php');

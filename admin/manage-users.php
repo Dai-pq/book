@@ -1,80 +1,124 @@
-<?php 
-include '../config/db.php';
-session_start();
+<?php
+require_once __DIR__ . '/../includes/bootstrap.php';
+requireAdmin($conn, '../');
 
-$search = isset($_GET['search']) ? mysqli_real_escape_string($conn, $_GET['search']) : '';
-$where_clause = "";
-if ($search) {
-    $where_clause = " WHERE username LIKE '%$search%' OR email LIKE '%$search%' ";
+$pageTitle = 'Quản lý Thành viên - Admin';
+
+$search = trim((string)($_GET['search'] ?? ''));
+$roleFilter = trim((string)($_GET['role'] ?? ''));
+
+$where = [];
+$params = [];
+$types = '';
+
+if ($search !== '') {
+    $where[] = "(username LIKE ? OR email LIKE ? OR full_name LIKE ?)";
+    $like = '%' . $search . '%';
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $types .= 'sss';
 }
 
-$users = $conn->query("SELECT * FROM users $where_clause ORDER BY created_at DESC");
+if (in_array($roleFilter, ['user', 'admin'], true)) {
+    $where[] = "role = ?";
+    $params[] = $roleFilter;
+    $types .= 's';
+}
 
-include 'header.php'; 
+$sql = "SELECT * FROM users";
+if (!empty($where)) {
+    $sql .= " WHERE " . implode(' AND ', $where);
+}
+$sql .= " ORDER BY created_at DESC";
+
+$stmt = $conn->prepare($sql);
+if ($types !== '') {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+include 'header.php';
 ?>
-<title>Quản lý Thành viên</title>
-<main>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-        <h1 style="margin: 0;">👥 Danh sách Thành viên</h1>
-        
-        <!-- Form Tìm Kiếm -->
-        <form action="manage-users.php" method="GET" style="display: flex; gap: 5px;">
-            <input type="text" name="search" value="<?php echo htmlspecialchars($search); ?>" placeholder="Tìm tên, email..." style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 250px; outline: none;">
-            <button type="submit" style="background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold;">Tìm</button>
-            <?php if($search): ?>
-                <a href="manage-users.php" style="background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; text-decoration: none;">Xóa</a>
+
+<div class="page-header">
+    <h1>👥 Danh sách Thành viên (<?php echo count($users); ?>)</h1>
+
+    <div class="filter-bar">
+        <form action="manage-users.php" method="GET" class="filter-bar">
+            <input type="text" name="search" value="<?php echo e($search); ?>" placeholder="Tìm tên, email..." class="form-control" style="width: 220px;">
+            <select name="role" class="form-control" style="width: 140px;">
+                <option value="">Tất cả vai trò</option>
+                <option value="user" <?php echo $roleFilter === 'user' ? 'selected' : ''; ?>>User</option>
+                <option value="admin" <?php echo $roleFilter === 'admin' ? 'selected' : ''; ?>>Admin</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Tìm</button>
+            <?php if ($search !== '' || $roleFilter !== ''): ?>
+                <a href="manage-users.php" class="btn btn-secondary">Xóa lọc</a>
             <?php endif; ?>
         </form>
-
-        <a href="add-user.php" style="background: #2ecc71; color: white; padding: 10px 20px; border-radius: 5px; text-decoration: none; font-weight: bold;">+ THÊM THÀNH VIÊN</a>
+        <a href="add-user.php" class="btn btn-success">+ Thêm thành viên</a>
     </div>
-    
-    <div class="admin-card">
+</div>
+
+<div class="admin-card">
+    <div class="table-responsive">
         <table>
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Tên người dùng</th>
+                    <th>Thành viên</th>
                     <th>Email</th>
                     <th>Vai trò</th>
-                    <th>Điểm uy tín</th>
+                    <th>Điểm uy tín & Hạng</th>
                     <th>Ngày tham gia</th>
                     <th>Thao tác</th>
                 </tr>
             </thead>
             <tbody>
-                <?php while($row = $users->fetch_assoc()): ?>
+                <?php foreach ($users as $row):
+                    $tier = getReputationTier((int)$row['reputation_points']);
+                ?>
                 <tr>
-                    <td><b>#<?php echo $row['id']; ?></b></td>
-                    <td><b><?php echo htmlspecialchars($row['username']); ?></b></td>
-                    <td><?php echo htmlspecialchars($row['email']); ?></td>
+                    <td><strong>#<?php echo (int)$row['id']; ?></strong></td>
                     <td>
-                        <?php if($row['role'] == 'admin'): ?>
-                            <span class="status-pill status-borrowing">ADMIN</span>
-                        <?php else: ?>
-                            <span class="status-pill status-returned">USER</span>
+                        <strong><?php echo e($row['username']); ?></strong>
+                        <?php if (!empty($row['full_name'])): ?>
+                            <br><small style="color: var(--admin-muted);"><?php echo e($row['full_name']); ?></small>
                         <?php endif; ?>
                     </td>
+                    <td><?php echo e($row['email']); ?></td>
                     <td>
-                        <?php
-                        $rep_color = '#f39c12';
-                        if ($row['reputation_points'] > 80) $rep_color = '#2ecc71';
-                        elseif ($row['reputation_points'] < 50) $rep_color = '#e74c3c';
-                        ?>
-                        <b style="color: <?php echo $rep_color; ?>;"><?php echo $row['reputation_points']; ?></b>
+                        <span class="status-pill <?php echo $row['role'] === 'admin' ? 'status-borrowing' : 'status-returned'; ?>">
+                            <?php echo strtoupper(e($row['role'])); ?>
+                        </span>
+                    </td>
+                    <td>
+                        <strong style="color: <?php echo e($tier['color']); ?>;"><?php echo (int)$row['reputation_points']; ?>/100</strong>
+                        <small style="color: var(--admin-muted);">• <?php echo e($tier['name']); ?></small>
                     </td>
                     <td><?php echo date('d/m/Y', strtotime($row['created_at'])); ?></td>
                     <td>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <a href="user-history.php?id=<?php echo $row['id']; ?>" style="background: #3498db; color: white; text-decoration: none; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">Lịch sử</a>
-                            <a href="edit-user.php?id=<?php echo $row['id']; ?>" style="background: #f39c12; color: white; text-decoration: none; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">Sửa</a>
-                            <a href="actions/delete-user.php?id=<?php echo $row['id']; ?>" onclick="return confirm('Bạn có chắc chắn muốn xóa thành viên này? Toàn bộ dữ liệu mượn sách của họ cũng sẽ bị ảnh hưởng!')" style="background: #e74c3c; color: white; text-decoration: none; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">Xóa</a>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <a href="user-history.php?id=<?php echo (int)$row['id']; ?>" class="btn btn-primary btn-sm">Lịch sử</a>
+                            <a href="edit-user.php?id=<?php echo (int)$row['id']; ?>" class="btn btn-warning btn-sm">Sửa</a>
+                            <?php if ((int)$row['id'] !== (int)$_SESSION['user_id']): ?>
+                            <form action="actions/delete-user.php" method="POST" style="margin: 0;" onsubmit="return confirm('Xóa thành viên này?');">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>">
+                                <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                            </form>
+                            <?php endif; ?>
                         </div>
                     </td>
                 </tr>
-                <?php endwhile; ?>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>
+</div>
 </main>
-</body></html>
+</body>
+</html>

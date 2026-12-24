@@ -1,53 +1,56 @@
 <?php
-// Khởi động session để lấy user_id của người đang đăng nhập
-session_start();
+require_once __DIR__ . '/../includes/bootstrap.php';
 
-// Kết nối cơ sở dữ liệu
-include '../config/db.php';
+requireLogin('../');
 
-// Kiểm tra nếu người dùng gửi dữ liệu qua phương thức POST và đã đăng nhập
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_SESSION['user_id'])) {
-    
-    // 1. Thu thập và làm sạch dữ liệu đầu vào
-    $user_id = $_SESSION['user_id'];
-    $book_id = isset($_POST['book_id']) ? intval($_POST['book_id']) : 0;
-    $rating  = isset($_POST['rating']) ? intval($_POST['rating']) : 5;
-    
-    // Làm sạch chuỗi bình luận để tránh lỗi SQL và bảo mật
-    $comment = mysqli_real_escape_string($conn, $_POST['comment']);
+$bookId = isset($_POST['book_id']) ? (int)$_POST['book_id'] : 0;
+$fallback = $bookId > 0 ? "../book-detail.php?id=$bookId#reviews" : '../index.php';
+require_valid_csrf($fallback);
 
-    // 2. Kiểm tra tính hợp lệ của thang điểm (Đảm bảo luôn nằm trong khoảng 1-5)
-    if ($rating < 1) {
-        $rating = 1;
-    } elseif ($rating > 5) {
-        $rating = 5;
-    }
+$userId = (int)$_SESSION['user_id'];
+$rating = isset($_POST['rating']) ? (int)$_POST['rating'] : 5;
+$rating = max(1, min(5, $rating));
+$comment = trim((string)($_POST['comment'] ?? ''));
 
-    // 3. Kiểm tra ID sách hợp lệ trước khi chèn vào database
-    if ($book_id > 0) {
-        // Câu lệnh SQL chèn dữ liệu vào bảng reviews
-        // Lưu ý: Cột created_at sẽ tự động lấy thời gian hiện tại nếu bạn dùng NOW()
-        $sql = "INSERT INTO reviews (book_id, user_id, rating, comment, created_at) 
-                VALUES ($book_id, $user_id, $rating, '$comment', NOW())";
-        
-        if ($conn->query($sql)) {
-            // Thành công: Chuyển hướng về trang chi tiết sách kèm thông báo thành công
-            header("Location: ../book-detail.php?id=$book_id&status=review_success");
-        } else {
-            // Thất bại: Ghi nhật ký lỗi hoặc hiển thị thông báo lỗi database
-            // Trong môi trường thực tế, bạn nên dùng header và báo lỗi thay vì echo
-            echo "Lỗi hệ thống: " . $conn->error;
-        }
-    } else {
-        // ID sách không hợp lệ
-        header("Location: ../index.php");
-    }
-
-} else {
-    // Nếu truy cập file này trực tiếp hoặc chưa đăng nhập thì đẩy về trang chủ
-    header("Location: ../index.php");
+if ($bookId <= 0 || $comment === '') {
+    setFlash('error', 'Vui lòng nhập nội dung đánh giá hợp lệ.');
+    redirect($fallback);
 }
 
-// Ngắt kết nối và kết thúc script
-exit();
-?>
+if (mb_strlen($comment, 'UTF-8') > 1000) {
+    setFlash('error', 'Nội dung đánh giá không được vượt quá 1000 ký tự.');
+    redirect($fallback);
+}
+
+// Verify user has borrowed this book (borrowing or returned) OR is admin
+$canReview = isAdmin();
+if (!$canReview) {
+    $chk = $conn->prepare("
+        SELECT o.id
+        FROM orders o
+        JOIN order_items oi ON o.id = oi.order_id
+        WHERE o.user_id = ? AND oi.book_id = ? AND o.status IN ('borrowing', 'returned')
+        LIMIT 1
+    ");
+    $chk->bind_param('ii', $userId, $bookId);
+    $chk->execute();
+    $canReview = $chk->get_result()->num_rows > 0;
+    $chk->close();
+}
+
+if (!$canReview) {
+    setFlash('warning', 'Chỉ thành viên đã từng mượn cuốn sách này mới có thể gửi đánh giá.');
+    redirect($fallback);
+}
+
+$stmt = $conn->prepare("
+    INSERT INTO reviews (book_id, user_id, rating, comment, created_at)
+    VALUES (?, ?, ?, ?, NOW())
+    ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment), updated_at = NOW()
+");
+$stmt->bind_param('iiis', $bookId, $userId, $rating, $comment);
+$stmt->execute();
+$stmt->close();
+
+setFlash('success', 'Cảm ơn bạn đã gửi đánh giá cho cuốn sách này!');
+redirect($fallback);

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="400" height="560">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="560" rx="20" fill="url(#bg)"/>
+  <rect x="24" y="24" width="352" height="512" rx="14" fill="none" stroke="url(#accent)" stroke-width="4" stroke-dasharray="10 6" opacity="0.6"/>
+  <rect x="140" y="170" width="120" height="140" rx="14" fill="url(#accent)" opacity="0.15"/>
+  <path d="M168 200 h64 a8 8 0 0 1 8 8 v68 a8 8 0 0 1 -8 8 h-64 a8 8 0 0 1 -8 -8 v-68 a8 8 0 0 1 8 -8 z" fill="none" stroke="#2563EB" stroke-width="6"/>
+  <line x1="184" y1="200" x2="184" y2="284" stroke="#2563EB" stroke-width="5"/>
+  <text x="200" y="362" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#1E3A8A">BOOK SHARE</text>
+  <text x="200" y="394" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#64748B">Chưa có ảnh bìa</text>
+</svg>

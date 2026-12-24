@@ -1,97 +1,130 @@
-<?php 
-include '../config/db.php';
+<?php
+require_once __DIR__ . '/../includes/bootstrap.php';
+requireAdmin($conn, '../');
 
-if(!isset($_GET['id'])) { header("Location: manage-users.php"); exit(); }
-$id = intval($_GET['id']);
-$user = $conn->query("SELECT * FROM users WHERE id=$id")->fetch_assoc();
-if(!$user) { echo "Không tìm thấy thành viên!"; exit(); }
+$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+if ($id <= 0) {
+    redirect('manage-users.php');
+}
 
-if(isset($_POST['update'])) {
-    $username = mysqli_real_escape_string($conn, $_POST['username']);
-    $email = mysqli_real_escape_string($conn, $_POST['email']);
-    $role = $_POST['role'];
-    $reputation = intval($_POST['reputation_points']);
-    
-    // Check if email belongs to someone else
-    $check_email = $conn->query("SELECT * FROM users WHERE email='$email' AND id != $id");
-    if($check_email->num_rows > 0) {
-        $error = "Email đã được sử dụng bởi người khác!";
+$stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$user = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+if (!$user) {
+    setFlash('error', 'Không tìm thấy thành viên.');
+    redirect('manage-users.php');
+}
+
+$pageTitle = 'Sửa Thành viên - Admin';
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
+    require_valid_csrf("edit-user.php?id=$id");
+
+    $username = trim((string)($_POST['username'] ?? ''));
+    $fullName = trim((string)($_POST['full_name'] ?? ''));
+    $email = trim((string)($_POST['email'] ?? ''));
+    $role = in_array($_POST['role'] ?? 'user', ['user', 'admin'], true) ? $_POST['role'] : 'user';
+    $newRep = max(0, min(100, (int)($_POST['reputation_points'] ?? $user['reputation_points'])));
+    $newPass = (string)($_POST['password'] ?? '');
+
+    if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Tên đăng nhập hoặc email không hợp lệ.';
+    } elseif ($newPass !== '' && strlen($newPass) < 6) {
+        $error = 'Mật khẩu mới phải có ít nhất 6 ký tự.';
     } else {
-        $pass_sql = "";
-        if(!empty($_POST['password'])) {
-            $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
-            $pass_sql = ", password='$password'";
-        }
-        
-        $sql = "UPDATE users SET 
-                username='$username', 
-                email='$email', 
-                role='$role', 
-                reputation_points=$reputation 
-                $pass_sql 
-                WHERE id=$id";
-                
-        if($conn->query($sql)) {
-            header("Location: manage-users.php?msg=updated");
-            exit();
+        $chk = $conn->prepare("SELECT id FROM users WHERE (email = ? OR username = ?) AND id != ? LIMIT 1");
+        $chk->bind_param('ssi', $email, $username, $id);
+        $chk->execute();
+        $dup = $chk->get_result()->num_rows > 0;
+        $chk->close();
+
+        if ($dup) {
+            $error = 'Tên đăng nhập hoặc email đã được người khác sử dụng.';
         } else {
-            $error = "Lỗi: " . $conn->error;
+            if ($newPass !== '') {
+                $hash = password_hash($newPass, PASSWORD_DEFAULT);
+                $upd = $conn->prepare("UPDATE users SET username = ?, full_name = ?, email = ?, role = ?, password = ? WHERE id = ?");
+                $upd->bind_param('sssssi', $username, $fullName, $email, $role, $hash, $id);
+            } else {
+                $upd = $conn->prepare("UPDATE users SET username = ?, full_name = ?, email = ?, role = ? WHERE id = ?");
+                $upd->bind_param('ssssi', $username, $fullName, $email, $role, $id);
+            }
+            $upd->execute();
+            $upd->close();
+
+            $delta = $newRep - (int)$user['reputation_points'];
+            if ($delta !== 0) {
+                $note = trim((string)($_POST['rep_note'] ?? ''));
+                $reason = $note !== '' ? "Admin điều chỉnh: $note" : 'Admin điều chỉnh điểm uy tín thủ công';
+                adjustReputation($conn, $id, $delta, $reason);
+            }
+
+            setFlash('success', "Đã cập nhật thành viên \"$username\".");
+            redirect('manage-users.php');
         }
     }
 }
 
-include 'header.php'; 
+include 'header.php';
 ?>
 
-<title>Sửa Thành viên - Admin</title>
-<style>
-    .form-group { margin-bottom: 20px; }
-    .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #2c3e50; }
-    .form-control { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; box-sizing: border-box; }
-    .btn-update { background: #3498db; color: white; border: none; padding: 15px 25px; border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: bold; width: 100%; transition: 0.3s; }
-    .btn-update:hover { background: #2980b9; }
-    .alert-error { background: #fee; border-left: 4px solid #e74c3c; padding: 15px; color: #c0392b; margin-bottom: 20px; }
-</style>
-
-<main>
-    <div style="margin-bottom: 30px;">
-        <a href="manage-users.php" style="text-decoration: none; color: #3498db;">← Quay lại danh sách</a>
-        <h1 style="margin-top: 10px;">Chỉnh sửa: <?php echo htmlspecialchars($user['username']); ?></h1>
+<div class="page-header">
+    <div>
+        <a href="manage-users.php" style="text-decoration: none; color: var(--admin-primary); font-weight: 600;">← Quay lại danh sách</a>
+        <h1 style="margin-top: 8px;">Chỉnh sửa: <?php echo e($user['username']); ?></h1>
     </div>
+</div>
 
-    <div class="admin-card" style="max-width: 600px; margin: 0 auto;">
-        <?php if(isset($error)): ?>
-            <div class="alert-error"><?php echo $error; ?></div>
-        <?php endif; ?>
-        
-        <form action="" method="POST">
-            <div class="form-group">
-                <label>Tên người dùng</label>
-                <input type="text" name="username" class="form-control" value="<?php echo htmlspecialchars($user['username']); ?>" required>
-            </div>
-            <div class="form-group">
-                <label>Email</label>
-                <input type="email" name="email" class="form-control" value="<?php echo htmlspecialchars($user['email']); ?>" required>
-            </div>
-            <div class="form-group">
-                <label>Mật khẩu (Để trống nếu không đổi)</label>
-                <input type="password" name="password" class="form-control" placeholder="***">
-            </div>
+<div class="admin-card" style="max-width: 600px; margin: 0 auto;">
+    <?php if ($error !== ''): ?>
+        <div class="flash-alert flash-error" style="margin-bottom: 18px;">
+            <span class="flash-icon">❌</span>
+            <span class="flash-text"><?php echo e($error); ?></span>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST">
+        <?php echo csrf_field(); ?>
+        <div class="form-group">
+            <label>Tên đăng nhập *</label>
+            <input type="text" name="username" class="form-control" value="<?php echo e($user['username']); ?>" required>
+        </div>
+        <div class="form-group">
+            <label>Họ và tên</label>
+            <input type="text" name="full_name" class="form-control" value="<?php echo e($user['full_name']); ?>">
+        </div>
+        <div class="form-group">
+            <label>Email *</label>
+            <input type="email" name="email" class="form-control" value="<?php echo e($user['email']); ?>" required>
+        </div>
+        <div class="form-group">
+            <label>Mật khẩu mới (để trống nếu không đổi)</label>
+            <input type="password" name="password" class="form-control" minlength="6" placeholder="••••••••">
+        </div>
+        <div class="grid-2">
             <div class="form-group">
                 <label>Vai trò</label>
                 <select name="role" class="form-control">
-                    <option value="user" <?php echo $user['role'] == 'user' ? 'selected' : ''; ?>>User</option>
-                    <option value="admin" <?php echo $user['role'] == 'admin' ? 'selected' : ''; ?>>Admin</option>
+                    <option value="user" <?php echo $user['role'] === 'user' ? 'selected' : ''; ?>>User</option>
+                    <option value="admin" <?php echo $user['role'] === 'admin' ? 'selected' : ''; ?>>Admin</option>
                 </select>
             </div>
             <div class="form-group">
-                <label>Điểm uy tín</label>
-                <input type="number" name="reputation_points" class="form-control" value="<?php echo $user['reputation_points']; ?>" required>
+                <label>Điểm uy tín (0–100)</label>
+                <input type="number" name="reputation_points" class="form-control" min="0" max="100" value="<?php echo (int)$user['reputation_points']; ?>" required>
             </div>
-            
-            <button type="submit" name="update" class="btn-update">CẬP NHẬT</button>
-        </form>
-    </div>
+        </div>
+        <div class="form-group">
+            <label>Lý do điều chỉnh điểm (nếu có thay đổi điểm)</label>
+            <input type="text" name="rep_note" class="form-control" placeholder="VD: Hỗ trợ cộng đồng / giải quyết khiếu nại...">
+        </div>
+        <button type="submit" name="update" value="1" class="btn btn-primary" style="width: 100%; padding: 12px;">CẬP NHẬT THÔNG TIN</button>
+    </form>
+</div>
 </main>
 </body>
 </html>
