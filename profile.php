@@ -231,7 +231,7 @@ include 'includes/header.php';
                     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px;">
                         <?php foreach ($wishlists as $wb): ?>
                             <div style="border: 1px solid var(--border-light); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
-                                <img src="<?php echo e(getBookCoverUrl($wb['cover_image'])); ?>" alt="" style="width: 100%; height: 220px; object-fit: cover; border-radius: 10px;">
+                                <img src="<?php echo e(getBookCoverUrl($wb['cover_image'])); ?>" alt="<?php echo e($wb['title']); ?>" style="width: 100%; height: 220px; object-fit: cover; border-radius: 10px;">
                                 <h4 style="margin: 0; font-size: 1rem;"><?php echo e($wb['title']); ?></h4>
                                 <small class="text-muted"><?php echo e($wb['author']); ?> • <?php echo formatMoney($wb['rental_price']); ?>/ngày</small>
                                 <div style="display: flex; gap: 6px; margin-top: auto;">

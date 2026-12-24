@@ -128,7 +128,7 @@ include 'header.php';
                     <tr>
                         <td>
                             <div style="display: flex; align-items: center; gap: 10px;">
-                                <img src="<?php echo e(getBookCoverUrl($b['cover_image'], '../')); ?>" alt="" style="width: 36px; height: 50px; object-fit: cover; border-radius: 4px;">
+                                <img src="<?php echo e(getBookCoverUrl($b['cover_image'], '../')); ?>" alt="<?php echo e($b['title']); ?>" style="width: 36px; height: 50px; object-fit: cover; border-radius: 4px;">
                                 <div>
                                     <strong><?php echo e($b['title']); ?></strong><br>
                                     <small style="color: var(--admin-muted);"><?php echo e($b['author']); ?></small>

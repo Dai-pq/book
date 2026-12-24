@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
 <body>
     <?php echo renderFlashes(); ?>
     <div class="auth-card glass-card">
-        <h2 class="auth-title text-gradient">Đăng Nhập</h2>
+        <h1 class="auth-title text-gradient">Đăng Nhập</h1>
         <p class="auth-subtitle">Chào mừng bạn quay trở lại cộng đồng Book Share</p>
 
         <?php if ($error !== ''): ?>

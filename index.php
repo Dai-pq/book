@@ -81,6 +81,14 @@ $dStmt->close();
 
 $categories = $conn->query("SELECT id, name FROM categories ORDER BY name ASC")->fetch_all(MYSQLI_ASSOC);
 
+// Hero live summary stats
+$heroStats = $conn->query("
+    SELECT
+        (SELECT COUNT(*) FROM books) AS total_titles,
+        (SELECT COALESCE(SUM(available_new + available_old), 0) FROM books) AS avail_copies,
+        (SELECT COUNT(*) FROM users) AS total_members
+")->fetch_assoc();
+
 // User wishlists for quick heart display
 $wishlistIds = [];
 if (isLoggedIn()) {
@@ -104,9 +112,9 @@ include 'includes/header.php';
         <h1 class="hero-title text-gradient">Khám Phá Thế Giới Tri Thức</h1>
         <p class="hero-subtitle">Mượn và chia sẻ những cuốn sách tuyệt vời cùng cộng đồng. Phí thuê hợp lý, ưu đãi tiền cọc theo điểm uy tín.</p>
 
-        <form action="index.php" method="GET" class="search-bar-wrapper glass-card">
-            <input type="text" name="search" class="form-control" placeholder="Tìm theo tên sách hoặc tác giả..." value="<?php echo e($search); ?>">
-            <select name="category" class="form-control">
+        <form action="index.php" method="GET" class="search-bar-wrapper glass-card" role="search" aria-label="Tìm kiếm sách">
+            <input type="text" name="search" class="form-control" aria-label="Từ khóa tên sách hoặc tác giả" placeholder="Tìm theo tên sách hoặc tác giả..." value="<?php echo e($search); ?>">
+            <select name="category" class="form-control" aria-label="Chọn thể loại sách">
                 <option value="0">Tất cả thể loại</option>
                 <?php foreach ($categories as $c): ?>
                     <option value="<?php echo (int)$c['id']; ?>" <?php echo $catId === (int)$c['id'] ? 'selected' : ''; ?>>
@@ -116,6 +124,13 @@ include 'includes/header.php';
             </select>
             <button type="submit" class="btn btn-primary">Tìm Kiếm</button>
         </form>
+
+        <div class="hero-stats">
+            <span class="hero-stat-pill">📚 <strong><?php echo (int)$heroStats['total_titles']; ?></strong> đầu sách chọn lọc</span>
+            <span class="hero-stat-pill">✨ <strong><?php echo (int)$heroStats['avail_copies']; ?></strong> bản sẵn sàng mượn</span>
+            <span class="hero-stat-pill">👥 <strong><?php echo (int)$heroStats['total_members']; ?></strong> thành viên</span>
+            <span class="hero-stat-pill">🏆 Cọc chỉ từ <strong>15%</strong></span>
+        </div>
     </div>
 </section>
 
@@ -130,14 +145,14 @@ include 'includes/header.php';
             <input type="hidden" name="search" value="<?php echo e($search); ?>">
             <input type="hidden" name="category" value="<?php echo $catId; ?>">
 
-            <select name="condition" class="form-control" style="width: auto; padding: 9px 14px;" onchange="this.form.submit()">
+            <select name="condition" class="form-control" aria-label="Lọc theo tình trạng sách" style="width: auto; padding: 9px 14px;" onchange="this.form.submit()">
                 <option value="all" <?php echo $conditionFilter === 'all' ? 'selected' : ''; ?>>Mọi tình trạng</option>
                 <option value="available" <?php echo $conditionFilter === 'available' ? 'selected' : ''; ?>>Còn sách</option>
                 <option value="new" <?php echo $conditionFilter === 'new' ? 'selected' : ''; ?>>Còn Sách Mới</option>
                 <option value="old" <?php echo $conditionFilter === 'old' ? 'selected' : ''; ?>>Còn Sách Cũ (-20%)</option>
             </select>
 
-            <select name="sort" class="form-control" style="width: auto; padding: 9px 14px;" onchange="this.form.submit()">
+            <select name="sort" class="form-control" aria-label="Sắp xếp sách" style="width: auto; padding: 9px 14px;" onchange="this.form.submit()">
                 <option value="newest" <?php echo $sort === 'newest' ? 'selected' : ''; ?>>Mới cập nhật</option>
                 <option value="price_asc" <?php echo $sort === 'price_asc' ? 'selected' : ''; ?>>Giá thuê tăng dần</option>
                 <option value="price_desc" <?php echo $sort === 'price_desc' ? 'selected' : ''; ?>>Giá thuê giảm dần</option>

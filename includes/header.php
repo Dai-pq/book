@@ -31,11 +31,14 @@ if ($navUser) {
     <link rel="stylesheet" href="assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>">
 </head>
 <body>
-    <nav class="navbar">
+    <a href="#main-content" class="skip-link">Chuyển đến nội dung chính</a>
+    <div id="scrollProgressBar" class="scroll-progress" aria-hidden="true"></div>
+    <nav class="navbar" aria-label="Điều hướng chính">
         <div class="container">
             <a href="index.php" class="navbar-brand text-gradient">📚 BOOK SHARE</a>
+            <button type="button" class="nav-toggle" id="navToggleBtn" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="primaryNavLinks">☰</button>
 
-            <ul class="nav-links">
+            <ul class="nav-links" id="primaryNavLinks">
                 <li><a href="index.php" class="nav-link">Trang chủ</a></li>
                 <li><a href="policy.php" class="nav-link">Quy định & Hạng</a></li>
 
@@ -51,7 +54,7 @@ if ($navUser) {
                     <li><a href="profile.php" class="nav-link">Cá nhân</a></li>
 
                     <li class="nav-notif-wrap">
-                        <button type="button" class="notif-btn" id="notifToggleBtn" aria-label="Thông báo">
+                        <button type="button" class="notif-btn" id="notifToggleBtn" aria-label="Thông báo" aria-expanded="false" aria-controls="notifDropdown">
                             🔔
                             <?php if ($unreadCount > 0): ?>
                                 <span class="notif-badge"><?php echo $unreadCount > 9 ? '9+' : $unreadCount; ?></span>
@@ -107,4 +110,4 @@ if ($navUser) {
         </div>
     </nav>
     <?php echo renderFlashes(); ?>
-    <main>
+    <main id="main-content">

@@ -52,9 +52,9 @@ include 'includes/header.php';
 ?>
 
 <div class="container" style="margin-top: 40px;">
-    <form action="search.php" method="GET" class="search-bar-wrapper glass-card" style="margin-bottom: 32px;">
-        <input type="text" name="search" class="form-control" placeholder="Tìm theo tên sách, tác giả hoặc nội dung..." value="<?php echo e($keyword); ?>">
-        <select name="category" class="form-control">
+    <form action="search.php" method="GET" class="search-bar-wrapper glass-card" role="search" aria-label="Tìm kiếm sách" style="margin-bottom: 32px;">
+        <input type="text" name="search" class="form-control" aria-label="Từ khóa tìm kiếm" placeholder="Tìm theo tên sách, tác giả hoặc nội dung..." value="<?php echo e($keyword); ?>">
+        <select name="category" class="form-control" aria-label="Lọc thể loại">
             <option value="0">Tất cả thể loại</option>
             <?php foreach ($categories as $c): ?>
                 <option value="<?php echo (int)$c['id']; ?>" <?php echo $categoryId === (int)$c['id'] ? 'selected' : ''; ?>>
@@ -65,12 +65,12 @@ include 'includes/header.php';
         <button type="submit" class="btn btn-primary">Tìm kiếm</button>
     </form>
 
-    <h2 class="section-title">
+    <h1 class="section-title" style="font-size: 2rem;">
         <span class="text-gradient">
             <?php echo $keyword !== '' ? 'Kết quả tìm kiếm cho: "' . e($keyword) . '"' : 'Tất cả sách trong thư viện'; ?>
         </span>
-        <span style="font-size: 1rem; color: var(--text-muted); font-weight: 500;">(<?php echo count($books); ?> cuốn)</span>
-    </h2>
+        <span style="font-size: 1rem; color: var(--text-muted); font-weight: 500; margin-left: 10px;">(<?php echo count($books); ?> cuốn)</span>
+    </h1>
 
     <?php if (!empty($books)): ?>
         <div class="book-grid">

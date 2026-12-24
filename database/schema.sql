@@ -1,4 +1,4 @@
-﻿-- Book Share System - Full Database Schema & Seed Data
+-- Book Share System - Full Database Schema & Seed Data
 -- Engine: MySQL / MariaDB (XAMPP)
 -- Charset: utf8mb4
 

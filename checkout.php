@@ -97,7 +97,7 @@ include 'includes/header.php';
                     $book = $it['book'];
                 ?>
                 <div class="d-flex gap-2" style="margin-bottom: 14px; border-bottom: 1px solid var(--border-light); padding-bottom: 14px;">
-                    <img src="<?php echo e(getBookCoverUrl($book['cover_image'])); ?>" alt="" style="width: 56px; height: 78px; object-fit: cover; border-radius: 6px;">
+                    <img src="<?php echo e(getBookCoverUrl($book['cover_image'])); ?>" alt="<?php echo e($book['title']); ?>" style="width: 56px; height: 78px; object-fit: cover; border-radius: 6px;">
                     <div style="flex: 1;">
                         <h5 style="margin-bottom: 4px;"><?php echo e($book['title']); ?></h5>
                         <div style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 4px;">

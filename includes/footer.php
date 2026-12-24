@@ -39,6 +39,7 @@
         </div>
     </footer>
 
+    <button type="button" id="backToTopBtn" class="back-to-top" aria-label="Lên đầu trang" title="Lên đầu trang">↑</button>
     <script src="assets/js/main.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/main.js'); ?>"></script>
 </body>
 </html>

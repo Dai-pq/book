@@ -81,7 +81,7 @@ include 'includes/header.php';
             <h3 style="margin-bottom: 18px;">Danh sách sách mượn (<?php echo count($items); ?> cuốn)</h3>
             <?php foreach ($items as $it): ?>
                 <div class="d-flex gap-2" style="padding: 14px 0; border-bottom: 1px solid var(--border-light); align-items: center;">
-                    <img src="<?php echo e(getBookCoverUrl($it['cover_image'])); ?>" alt="" style="width: 58px; height: 82px; object-fit: cover; border-radius: 8px;">
+                    <img src="<?php echo e(getBookCoverUrl($it['cover_image'])); ?>" alt="<?php echo e($it['title']); ?>" style="width: 58px; height: 82px; object-fit: cover; border-radius: 8px;">
                     <div style="flex: 1;">
                         <a href="book-detail.php?id=<?php echo (int)$it['book_id']; ?>" style="font-weight: 700; font-size: 1.02rem; color: var(--text-main);">
                             <?php echo e($it['title']); ?>

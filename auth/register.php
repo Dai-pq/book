@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
 </head>
 <body>
     <div class="auth-card glass-card">
-        <h2 class="auth-title text-gradient">Đăng Ký</h2>
+        <h1 class="auth-title text-gradient">Đăng Ký</h1>
         <p class="auth-subtitle">Trở thành thành viên của cộng đồng chia sẻ tri thức</p>
 
         <?php if ($error !== ''): ?>

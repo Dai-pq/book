@@ -86,7 +86,7 @@ include 'header.php';
                     <?php foreach ($books as $row): ?>
                     <tr>
                         <td>
-                            <img src="<?php echo e(getBookCoverUrl($row['cover_image'], '../')); ?>" alt="" style="width: 44px; height: 62px; object-fit: cover; border-radius: 6px; border: 1px solid var(--admin-border);">
+                            <img src="<?php echo e(getBookCoverUrl($row['cover_image'], '../')); ?>" alt="<?php echo e($row['title']); ?>" style="width: 44px; height: 62px; object-fit: cover; border-radius: 6px; border: 1px solid var(--admin-border);">
                         </td>
                         <td>
                             <strong><?php echo e($row['title']); ?></strong><br>

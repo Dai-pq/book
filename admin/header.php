@@ -15,10 +15,11 @@ $adminUser = currentUser($conn);
     <link rel="stylesheet" href="../assets/css/admin.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/admin.css'); ?>">
 </head>
 <body>
+<a href="#admin-main" class="skip-link">Chuyển đến nội dung chính</a>
 <header class="admin-header">
     <div class="nav-container">
         <a href="index.php" class="admin-logo">📚 BOOK ADMIN</a>
-        <nav class="admin-nav">
+        <nav class="admin-nav" aria-label="Điều hướng quản trị">
             <ul>
                 <li><a href="index.php" class="nav-link <?php echo ($current_page === 'index.php') ? 'active' : ''; ?>">Dashboard</a></li>
                 <li><a href="manage-books.php" class="nav-link <?php echo in_array($current_page, ['manage-books.php', 'add-book.php', 'edit-book.php'], true) ? 'active' : ''; ?>">Sách</a></li>
@@ -34,5 +35,5 @@ $adminUser = currentUser($conn);
         </div>
     </div>
 </header>
-<main class="admin-main">
+<main id="admin-main" class="admin-main">
 <?php echo renderFlashes(); ?>
